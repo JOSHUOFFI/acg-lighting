@@ -2,6 +2,29 @@
   const themeKey = 'acg-lightning-theme';
   const root = document.documentElement;
   const themeMeta = document.querySelector('meta[name="theme-color"]');
+  const pageLoader = document.querySelector('.page-loader');
+  if (pageLoader) {
+    let revealTimer;
+    let failSafeTimer;
+    const dismissLoader = () => {
+      window.clearTimeout(revealTimer);
+      window.clearTimeout(failSafeTimer);
+      pageLoader.hidden = true;
+      pageLoader.setAttribute('aria-hidden', 'true');
+    };
+    if (document.readyState === 'complete') {
+      dismissLoader();
+    } else {
+      revealTimer = window.setTimeout(() => {
+        if (document.readyState !== 'complete') {
+          pageLoader.hidden = false;
+          pageLoader.setAttribute('aria-hidden', 'false');
+        }
+      }, 220);
+      failSafeTimer = window.setTimeout(dismissLoader, 8000);
+      window.addEventListener('load', dismissLoader, {once: true});
+    }
+  }
   const updateTheme = theme => {
     root.dataset.theme = theme;
     root.style.colorScheme = theme;
@@ -9,6 +32,8 @@
     document.querySelectorAll('.site-header .brand-logo').forEach(logo => {
       logo.src = theme === 'dark' ? 'assets/images/branding/acg-lightning-logo-light.svg' : 'assets/images/branding/acg-lightning-logo.svg';
     });
+    const loaderLogo = document.querySelector('.loader-logo');
+    if (loaderLogo) loaderLogo.src = theme === 'dark' ? 'assets/images/branding/acg-lightning-logo-light.svg' : 'assets/images/branding/acg-lightning-logo.svg';
     document.querySelectorAll('.theme-toggle').forEach(button => {
       const target = theme === 'dark' ? 'light' : 'dark';
       button.setAttribute('aria-pressed', String(theme === 'dark'));
@@ -23,6 +48,31 @@
     } catch { return ''; }
   };
   updateTheme(root.dataset.theme === 'dark' ? 'dark' : 'light');
+
+  const setImageState = (image, state) => {
+    const frame = image.closest('.image-frame');
+    image.classList.toggle('is-loaded', state === 'loaded');
+    if (frame) {
+      frame.classList.toggle('image-pending', state === 'pending');
+      frame.classList.toggle('image-failed', state === 'failed');
+    }
+  };
+  const trackImage = image => {
+    if (!image.matches('.content-image')) return;
+    if (!image.complete) {
+      setImageState(image, 'pending');
+    } else {
+      setImageState(image, image.naturalWidth ? 'loaded' : 'failed');
+    }
+  };
+  document.querySelectorAll('.content-image').forEach(trackImage);
+  document.addEventListener('load', event => {
+    if (event.target instanceof HTMLImageElement && event.target.matches('.content-image')) setImageState(event.target, 'loaded');
+  }, true);
+  document.addEventListener('error', event => {
+    if (event.target instanceof HTMLImageElement && event.target.matches('.content-image')) setImageState(event.target, 'failed');
+  }, true);
+
   document.querySelectorAll('.theme-toggle').forEach(button => button.addEventListener('click', () => {
     const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
     updateTheme(theme);
